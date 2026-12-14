@@ -23,3 +23,7 @@ Thumbs.db
 # Resultados y archivos temporales
 *.log
 *.tmp
+
+# Credenciales de Google Drive
+credentials.json
+token.json

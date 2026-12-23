@@ -8,6 +8,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+*.egg-info/
+build/
+dist/
 
 # Configuración local
 .env
@@ -23,7 +26,11 @@ Thumbs.db
 # Resultados y archivos temporales
 *.log
 *.tmp
+outputs/
 
 # Credenciales de Google Drive
 credentials.json
 token.json
+token_expirado.json
+
+resultado_pruebas.txt

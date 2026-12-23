@@ -1,219 +1,281 @@
 # Analizador de documentos PDF
 
-Aplicación desarrollada en Python para analizar documentos PDF, tanto digitales como escaneados, con el objetivo de identificar matrículas inmobiliarias y relacionarlas con los inmuebles descritos en los documentos.
+## 1. Propósito
 
-El proyecto está orientado inicialmente a documentos relacionados con propiedad horizontal (RPH) en Colombia.
+Proyecto Python para procesar documentos PDF mediante OCR y obtener una transcripción textual reconstruida.
 
-## Objetivo
+El objetivo de esta etapa es disponer de una base reutilizable que permita:
 
-Procesar documentos PDF para:
+1. Recibir un PDF desde el equipo local o Google Drive.
+2. Leer sus páginas y obtener su contenido textual.
+3. Aplicar OCR cuando sea necesario.
+4. Reconstruir los fragmentos reconocidos en líneas, bloques y páginas.
+5. Exportar el resultado a un archivo TXT.
+6. Aplicar una limpieza conservadora de caracteres corruptos sobre la transcripción.
 
-- Obtener el texto de sus páginas digitales.
-- Reconocer texto en páginas escaneadas mediante OCR.
-- Identificar matrículas inmobiliarias.
-- Relacionar las matrículas con los inmuebles correspondientes.
-- Conservar la trazabilidad de cada resultado, incluyendo el documento de origen y el número de página.
-- Acceder a documentos almacenados en Google Drive sin requerir una descarga manual previa.
+El resultado de esta etapa es texto reconstruido y limpio. La identificación de campos, la interpretación del contenido y la extracción de datos específicos pertenecen a etapas posteriores.
 
-Un documento puede contener múltiples inmuebles y matrículas inmobiliarias.
+## 2. Alcance actual
 
-## Tecnologías
+### Incluido
 
-- **Python 3.11:** lenguaje principal.
-- **PyMuPDF:** lectura de documentos PDF, extracción de texto y renderizado de páginas.
-- **OpenCV:** procesamiento y decodificación de imágenes.
-- **PaddleOCR:** reconocimiento óptico de caracteres.
-- **Google Drive API v3:** búsqueda y descarga de documentos almacenados en Drive.
-- **Google OAuth 2.0:** autenticación para acceder a Google Drive.
-- **unittest:** pruebas automatizadas.
+- Lectura y procesamiento de documentos PDF.
+- Reconocimiento de texto mediante PaddleOCR.
+- Extracción de texto nativo y tratamiento de fragmentos OCR.
+- Conservación de la información de página, geometría y procedencia disponible.
+- Reconstrucción del orden textual en líneas y bloques.
+- Exportación de la reconstrucción a TXT.
+- Limpieza conservadora de caracteres inequívocamente corruptos.
+- Cliente reutilizable para descargar documentos desde Google Drive.
+- Pruebas automatizadas mediante `unittest`.
 
-## Estructura del proyecto
+### Excluido
 
-```text
-analizador-documentos-pdf/
-│
-├── credentials.json
-├── token.json
-├── src/
-│   └── analizador_pdf/
-│       ├── __init__.py
-│       ├── ocr.py
-│       ├── pdf_reader.py
-│       ├── analyzer.py
-│       └── drive_client.py
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_pdf_reader.py
-│   ├── test_ocr.py
-│   ├── test_analyzer.py
-│   ├── documento_prueba.pdf
-│   ├── pagina_prueba.png
-│   └── pagina_renderizada.png
-│
-├── docs/
-├── .gitignore
-└── README.md
+- Interpretación semántica de documentos.
+- Detección y asociación de matrículas inmobiliarias.
+- Identificación de torres, apartamentos u otros campos específicos.
+- Resultados OCR, transcripciones, checkpoints y datos reales de documentos.
+- Credenciales y tokens de autenticación.
+
+El proyecto no debe asumir que el texto reconocido es correcto en todos los casos. La reconstrucción organiza el contenido disponible, pero no garantiza por sí sola la precisión del OCR.
+
+## 3. Arquitectura
+
+Código principal: `src/analizador_pdf/`
+
+| Módulo                      | Responsabilidad                                                            |
+| --------------------------- | -------------------------------------------------------------------------- |
+| `pdf_reader.py`             | Abrir PDF, consultar páginas, extraer texto nativo y renderizar páginas.   |
+| `ocr.py`                    | Ejecutar el reconocimiento OCR sobre imágenes.                             |
+| `analyzer.py`               | Coordinar el procesamiento de páginas y combinar los resultados obtenidos. |
+| `extractor.py`              | Proporcionar operaciones de organización y reconstrucción de fragmentos.   |
+| `table_layout.py`           | Calcular límites y asignar fragmentos a filas y columnas.                  |
+| `document_reconstructor.py` | Agrupar fragmentos en líneas, bloques y páginas.                           |
+| `document_exporter.py`      | Exportar la reconstrucción textual a TXT.                                  |
+| `application.py`            | Punto de entrada y coordinación de la aplicación.                          |
+| `drive_client.py`           | Autenticar contra Google Drive y descargar archivos PDF.                   |
+
+### Limpieza de texto
+
+` scripts/clean_corrupted_characters.py`
+
+Herramienta auxiliar que trabaja sobre una transcripción TXT ya generada. Su objetivo es retirar caracteres inequívocamente corruptos o inválidos, conservando el contenido legítimo.
+
+No vuelve a ejecutar OCR, no interpreta palabras y no debe corregir nombres, matrículas o números por conjetura.
+
+La transcripción original debe permanecer intacta. La limpieza produce un archivo independiente.
+
+## 4. Requisitos
+
+- Python 3.11 recomendado. Es la versión utilizada en las validaciones actuales.
+- Compatibilidad declarada desde Python 3.10 en `pyproject.toml`.
+- pip.
+
+Las dependencias se declaran en `pyproject.toml`. Entre las tecnologías utilizadas se encuentran:
+
+- PyMuPDF para lectura y renderizado de PDF.
+- PaddleOCR y PaddlePaddle para reconocimiento de texto.
+- OpenCV y NumPy para operaciones sobre imágenes.
+- Google API Client y Google Auth para integración con Drive.
+
+Restricciones relevantes de las dependencias:
+
+- `paddleocr>=3.8.0`
+- `paddlepaddle>=3.2.0,<3.3.0`
+- `numpy>=2.3.5`
+- `opencv-contrib-python>=4.10.0.84,<5`
+- `pymupdf>=2.2`
+- `google-api-python-client>=2.204.1`
+- `google-auth>=2.63.6`
+- `google-auth-oauthlib>=1.5.0`
+
+La restricción de PaddlePaddle evita la rama 3.3.x, que presentó un error durante la inferencia OCR en CPU. La versión validada para el proyecto es PaddlePaddle 3.2.0.
+
+No es necesario instalar manualmente cada dependencia si el proyecto está correctamente configurado: la instalación editable debe resolverlas desde `pyproject.toml`.
+
+## 5. Instalación
+
+Clonar el repositorio y entrar en su directorio:
+
+```powershell
+git clone <URL_DEL_REPOSITORIO>
+cd analizador-documentos-pdf
 ```
 
-### Responsabilidades de los módulos
-
-| Módulo            | Responsabilidad                                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------------------------- |
-| `pdf_reader.py`   | Abrir documentos PDF, contar páginas, renderizar páginas y servir como base para la extracción de texto. |
-| `ocr.py`          | Reconocer texto en imágenes utilizando PaddleOCR.                                                        |
-| `analyzer.py`     | Coordinar el procesamiento de las páginas y recopilar resultados e incidencias.                          |
-| `drive_client.py` | Autenticarse en Google Drive, buscar documentos y descargarlos en memoria.                               |
-
-## Configuración del entorno
-
-Se recomienda utilizar un entorno virtual de Python.
-
-Crear el entorno:
+Crear un entorno virtual:
 
 ```powershell
 python -m venv .venv
 ```
 
-Activarlo en PowerShell:
+Activarlo en Windows PowerShell:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Instalar las dependencias utilizadas por el proyecto:
+Si PowerShell bloquea la activación por la política de ejecución, se puede habilitar únicamente para la sesión actual:
 
 ```powershell
-python -m pip install pymupdf opencv-python paddleocr google-api-python-client google-auth-httplib2 google-auth-oauthlib
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
-Comprobar las dependencias:
+Instalar el proyecto y sus dependencias:
+
+```powershell
+python -m pip install --upgrade pip
+python -m pip install -e .
+```
+
+Comprobar que las dependencias estén correctamente instaladas:
 
 ```powershell
 python -m pip check
 ```
 
-## Integración con Google Drive
+## 6. Ejecución
 
-El proyecto utiliza Google Drive API v3 y autenticación OAuth 2.0 para acceder a los documentos.
+### Aplicación
 
-### Configuración inicial
+El punto de entrada de la aplicación es `application.py`.
 
-1. Crear un proyecto en Google Cloud.
-2. Habilitar Google Drive API.
-3. Configurar la pantalla de consentimiento OAuth.
-4. Crear credenciales OAuth de tipo aplicación de escritorio.
-5. Descargar el archivo de credenciales y guardarlo en la raíz del proyecto con el nombre `credentials.json`.
-6. Agregar la cuenta de Google que utilizará la aplicación como usuario de prueba, si la aplicación OAuth permanece en modo de pruebas.
-
-### Autenticación
-
-El módulo `drive_client.py` contiene la función:
-
-```python
-create_drive_service()
-```
-
-Esta función:
-
-- Comprueba la existencia de las credenciales.
-- Recupera el token de autenticación cuando ya existe.
-- Renueva las credenciales cuando es necesario.
-- Inicia el flujo OAuth cuando no existe una sesión reutilizable.
-- Guarda el token para futuras ejecuciones.
-- Construye el servicio de Google Drive.
-
-El archivo `token.json` se genera automáticamente después de autenticar la cuenta.
-
-### Búsqueda y descarga
-
-El cliente permite buscar documentos PDF en Google Drive y descargarlos mediante su identificador.
-
-La función:
-
-```python
-download_pdf_from_drive(service, file_id)
-```
-
-devuelve el contenido del documento como bytes, permitiendo procesarlo directamente en memoria sin crear una copia local permanente.
-
-El acceso utiliza el permiso:
-
-```python
-https://www.googleapis.com/auth/drive.readonly
-```
-
-Esto permite consultar y descargar archivos, sin permisos para modificarlos.
-
-### Seguridad
-
-Los archivos `credentials.json` y `token.json` contienen información sensible y no deben compartirse ni incluirse en repositorios públicos.
-
-Ambos deben permanecer excluidos del control de versiones mediante `.gitignore`.
-
-## Procesamiento de documentos
-
-### Lectura de PDF
-
-El módulo `pdf_reader.py` centraliza la apertura de documentos y admite distintas fuentes:
-
-- Rutas de archivos.
-- Objetos `Path`.
-- Contenido PDF recibido como bytes.
-
-También permite contar páginas y renderizarlas como imágenes PNG.
-
-### Reconocimiento OCR
-
-El módulo `ocr.py` recibe imágenes desde diferentes fuentes y utiliza OpenCV para prepararlas antes de enviarlas a PaddleOCR.
-
-### Análisis
-
-El módulo `analyzer.py` coordina el procesamiento del documento.
-
-Actualmente, `analyze_pdf()`:
-
-- Recibe un PDF desde una ruta o desde memoria.
-- Obtiene la cantidad de páginas.
-- Renderiza las páginas.
-- Ejecuta el reconocimiento OCR.
-- Recopila los resultados.
-- Registra incidencias por página y permite continuar con las siguientes cuando ocurre un error.
-- Conserva el nombre del documento de origen en los resultados.
-
-La extracción de texto digital como primera alternativa todavía está pendiente de integración en el flujo principal.
-
-## Pruebas automatizadas
-
-El proyecto utiliza `unittest`.
-
-Para ejecutar todas las pruebas:
+Consultar los argumentos disponibles:
 
 ```powershell
-python -m unittest discover -s tests -p "test_*.py" -v
+python -m analizador_pdf.application --help
 ```
 
-Las pruebas cubren los módulos de lectura PDF, OCR y análisis.
+Los argumentos concretos para procesar un PDF deben corresponder a la ayuda de la versión vigente de `application.py`. No se deben asumir nombres de parámetros ni rutas que no estén implementados.
 
-**Último resultado registrado:** 19 pruebas superadas el 14 de diciembre de 2026.
+### Limpieza de una transcripción
 
-## Validación con documentos reales
+El limpiador se encuentra en:
 
-Se realizó una prueba con el documento:
+```text
+scripts/clean_corrupted_characters.py
+```
 
-`Copy of RPH ALBOR.pdf`
+Trabaja sobre una transcripción TXT previamente generada y produce una versión limpia independiente.
 
-El archivo se obtuvo directamente desde Google Drive y se procesó en memoria.
+La ruta de entrada, la ruta de salida y la forma exacta de invocación deben comprobarse en la versión vigente del script antes de ejecutarlo. No se deben copiar al repositorio los TXT ni los resultados reales utilizados durante el desarrollo.
 
-Resultados de la extracción directa de texto:
+## 7. Google Drive
 
-- 218 páginas.
-- 218 páginas con texto extraíble.
-- 542.450 caracteres extraídos.
+`drive_client.py` se conserva como componente reutilizable, aunque la aplicación también pueda trabajar con PDF locales.
 
-La exploración permitió identificar relaciones entre lotes, matrículas y torres:
+La autenticación utiliza OAuth y requiere una configuración propia de cada desarrollador.
 
-| Inmueble | Matrícula inmobiliaria | Referencia                                                      |
-| -------- | ---------------------- | --------------------------------------------------------------- |
-| Lote 4   | 020-210868             | Torre 1. Asociación probable, pendiente de confirmación visual. |
-| Lote 5   | 020-                   |
+Para configurar la conexión:
+
+1. Crear o utilizar un proyecto en Google Cloud.
+2. Habilitar Google Drive API.
+3. Configurar OAuth para una aplicación de escritorio.
+4. Descargar el archivo de credenciales OAuth.
+5. Colocar el archivo `credentials.json` en la raíz del proyecto.
+
+El cliente utiliza los siguientes archivos:
+
+```text
+credentials.json
+token.json
+```
+
+`credentials.json` contiene la configuración de la aplicación OAuth. `token.json` se genera durante el proceso de autenticación y contiene los datos de autorización del usuario.
+
+**Ninguno de estos archivos debe incluirse en Git.** Cada desarrollador debe configurar sus propias credenciales. El token no debe copiarse ni compartirse.
+
+El cliente utiliza permisos de solo lectura sobre Google Drive.
+
+## 8. Pruebas
+
+El proyecto utiliza la biblioteca estándar `unittest`.
+
+Ejecutar toda la suite:
+
+```powershell
+python -m unittest discover -v
+```
+
+Ejecutar una prueba específica:
+
+```powershell
+python -m unittest tests.test_analyzer -v
+```
+
+La suite completa cuenta con **150 pruebas automatizadas**, todas aprobadas en la validación del 22/12/2026 con PaddlePaddle 3.2.0.
+
+Las pruebas cubren las responsabilidades de lectura de PDF, OCR, análisis, reconstrucción, exportación, aplicación y utilidades auxiliares que forman parte del alcance.
+
+Las pruebas no deben depender de documentos reales, tokens OAuth ni resultados locales de ejecución.
+
+## 9. Estructura del repositorio
+
+```text
+analizador-documentos-pdf/
+│
+├── src/
+│   └── analizador_pdf/
+│       ├── __init__.py
+│       ├── application.py
+│       ├── analyzer.py
+│       ├── pdf_reader.py
+│       ├── ocr.py
+│       ├── extractor.py
+│       ├── table_layout.py
+│       ├── document_reconstructor.py
+│       ├── document_exporter.py
+│       └── drive_client.py
+│
+├── scripts/
+│   └── clean_corrupted_characters.py
+│
+├── tests/
+│   └── ...
+│
+├── .gitignore
+├── pyproject.toml
+└── README.md
+```
+
+La estructura muestra los componentes previstos para la entrega. Los archivos de pruebas se mantienen dentro de `tests/` y deben corresponder exclusivamente a módulos incluidos.
+
+## 10. Archivos que no deben versionarse
+
+No incluir en el repositorio:
+
+- `.venv/`
+- `outputs/`
+- `*.egg-info/`
+- `credentials.json`
+- `token.json`
+- `token_expirado.json`
+- JSON con resultados OCR o información de documentos reales.
+- Transcripciones y checkpoints generados durante el procesamiento.
+
+Los archivos de muestra utilizados por las pruebas sí pueden versionarse cuando sean datos de prueba apropiados y no contengan información documental privada.
+
+## 11. Estado del proyecto y continuidad
+
+### Objetivo alcanzado
+
+Se ha implementado y probado el procesamiento OCR de documentos PDF, la organización de fragmentos y la generación de resultados textuales.
+
+La ejecución real del procesamiento reanudable de BALCONES completó 135 páginas, produjo 5.657 fragmentos y terminó sin errores de página. Los resultados de esa ejecución son datos locales y no forman parte de la entrega.
+
+La suite completa ejecutó 150 pruebas automatizadas, todas aprobadas en la validación del 22/12/2026.
+
+### Trabajo pendiente
+
+- Verificar la fidelidad del texto reconstruido frente a distintos PDF originales.
+- Evaluar la limpieza conservadora sobre transcripciones reales.
+- Revisar los casos en los que el OCR confunde caracteres o altera la lectura.
+- Continuar mejorando la reconstrucción sin perder fragmentos ni mezclar páginas o documentos.
+- Preparar la base para que otros desarrollos puedan consumir el texto limpio.
+
+### Regla para continuar el desarrollo
+
+Antes de agregar funcionalidades, identificar la responsabilidad del módulo correspondiente y comprobar sus dependencias y pruebas.
+
+No introducir interpretación semántica ni extracción de campos específicos dentro del flujo común de lectura, OCR y reconstrucción.
+
+El siguiente desarrollo debe partir del texto limpio generado por esta base y construir sobre él las funcionalidades específicas que necesite cada caso de uso.
